@@ -203,13 +203,13 @@
   function installBrowserDataEnricher(){
     if(typeof window==='undefined'||typeof window.fetch!=='function'||window.__cupStandingsFetchPatched)return;
     const nativeFetch=window.fetch.bind(window);
-    const dataEndpoint='/functions/v1/russian-cup/api/data';
+    const dataEndpoints=['/functions/v1/russian-cup/api/data','/public-api/russian-cup/api/data'];
     window.__cupStandingsFetchPatched=true;
     window.fetch=async function(input,init){
       const response=await nativeFetch(input,init);
       try{
-        const rawUrl=typeof input==='string'?input:input?.url;
-        if(!response.ok||!rawUrl||!String(rawUrl).includes(dataEndpoint))return response;
+        const rawUrl=typeof input==='string'?input:input instanceof URL?input.href:input?.url;
+        if(!response.ok||!rawUrl||!dataEndpoints.includes(new URL(rawUrl,window.location.href).pathname))return response;
         const data=await response.clone().json();
         if(!data?.stage||!Array.isArray(data?.stages)||!Array.isArray(data?.matches))return response;
         const current=Number(data.stage.sort_order);
