@@ -26,11 +26,7 @@
     hero.append(toggle);
   }
 
-  const header = document.querySelector('.site-header');
-  const selector = '.pv-stat,.pv-panel,.pv-match-card,.team-card,.team-hero-card,.my-team-card,.rule-card,.podium-card,.doc-card,.card.table-wrap,.group-card,.news-grid>.card';
-  const banks = new WeakMap();
-  const powder = [];
-  let visible = [], flakes = [], frame, last = 0, dirty = true;
+  let flakes = [], frame, last = 0;
   const random = Math.random;
   function resize() {
     const scale = Math.min(devicePixelRatio, 2);
@@ -44,45 +40,11 @@
       return {x:random()*innerWidth,y:random()*innerHeight,r,speed:14+r*13,phase:random()*6.28};
     });
   }
-  function measure() {
-    visible = [];
-    for (const card of document.querySelectorAll(selector)) {
-      const {left,top,width,height} = card.getBoundingClientRect();
-      if (width<90 || height<45 || top<-15 || top>innerHeight+18 || left>=innerWidth || left+width<=0) continue;
-      const n = Math.round((width-28)/4);
-      let bank = banks.get(card);
-      if (!bank || bank.length!==n+1) {
-        const phase = random()*6.28;
-        bank = Array.from({length:n+1},(_,i)=>({
-          depth:Math.sqrt(Math.min(1,i/4,(n-i)/4))*(8+2.6*Math.sin(i*.18+phase)+1.4*Math.cos(i*.39)+random()),
-          cleared:0
-        }));
-        banks.set(card,bank);
-      }
-      visible.push({x:left+14,y:top+3,bank});
-    }
-    dirty=false;
-  }
-  function brush(e) {
-    if (!enabled || e.clientY < (header?.getBoundingClientRect().bottom || 0)) return;
-    if (dirty) measure();
-    const now = performance.now();
-    for (const {x,y,bank} of visible) {
-      if (e.clientY<y-17 || e.clientY>y+10) continue;
-      bank.forEach((v,i)=>{
-        const dx = x+4*i-e.clientX;
-        if (Math.abs(dx)>31 || now<v.cleared || !v.depth) return;
-        v.cleared=now+6500;
-        if (powder.length<140) powder.push({x:x+4*i,y:y-random()*6,vx:dx*2+random()*52-26,vy:-random()*75,life:1,r:1+random()*2.2});
-      });
-    }
-  }
   function draw(now) {
     frame = requestAnimationFrame(draw);
     if (now-last<32) return;
     const dt = Math.min(.06,(now-last)/1000);
     last=now;
-    if (dirty) measure();
     ctx.clearRect(0,0,innerWidth,innerHeight);
     const light = document.documentElement.dataset.theme==='light';
     ctx.fillStyle=light?'#81b5df':'#fff';
@@ -95,39 +57,15 @@
       ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,Math.PI*2); ctx.fill();
     }
     ctx.globalAlpha=1;
-    for (const {x,y,bank} of visible) {
-      const ice=ctx.createLinearGradient(0,y-9,0,y+1);
-      ice.addColorStop(0,'#fff'); ice.addColorStop(.68,'#eaf7ff'); ice.addColorStop(1,'#93c4ec');
-      ctx.fillStyle=ice;
-      ctx.beginPath();
-      bank.forEach(({depth,cleared},i)=>{
-        const h=depth*(cleared?Math.min(1,Math.max(0,(now-cleared)/15500)):1);
-        ctx.lineTo(x+i*4,y-h);
-      });
-      ctx.closePath(); ctx.fill();
-    }
-    ctx.fillStyle='#f0f9ff';
-    for (let i=powder.length-1;i>=0;i--) {
-      const p=powder[i];
-      p.x+=dt*p.vx; p.vy+=dt*520; p.y+=dt*p.vy; p.life-=dt*1.35;
-      if (p.life<=0) { powder.splice(i,1); continue; }
-      ctx.globalAlpha=p.life;
-      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
-    }
   }
-  const invalidate = ()=>{dirty=true};
-  const observer = new MutationObserver(invalidate);
   function refresh() {
     cancelAnimationFrame(frame);
     canvas.hidden=!enabled;
     toggle.title=enabled?'Выключить снег':'Включить снег';
     toggle.setAttribute('aria-pressed',String(enabled));
     toggle.style.background=enabled?'#165db8':'#354963';
-    observer.disconnect();
     if (!enabled || document.hidden) return;
-    observer.observe(document.body,{childList:true,subtree:true});
     resize();
-    invalidate();
     frame=requestAnimationFrame(draw);
   }
   toggle.onclick=()=>{
@@ -137,12 +75,7 @@
     refresh();
   };
   reduced.addEventListener('change',()=>{if(choice==null){enabled=!reduced.matches;refresh()}});
-  addEventListener('scroll',invalidate,true);
   addEventListener('resize',refresh);
-  addEventListener('load',invalidate,true);
-  addEventListener('transitionend',invalidate);
-  addEventListener('pointermove',brush,{passive:true});
-  addEventListener('pointerdown',brush,{passive:true});
   document.addEventListener('visibilitychange',refresh);
   refresh();
 })();
