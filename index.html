@@ -102,7 +102,7 @@
   <link rel="apple-touch-icon" href="/cup-2627.png">
   <script defer src="/winter.js?v=2627"></script>
 <style>
-#thirdBoard:empty,.thirdPreview #groups,.thirdPreview #pvStats,.thirdPreview .pv-grid,.thirdPreview #matches .matches-toolbar,.thirdPreview #matches .section-sub,.thirdPreview #my-team-section,.thirdPreview #heroStats{display:none!important}
+#thirdBoard:empty,.thirdPreview #groups,.thirdPreview #pvStats,.thirdPreview .pv-grid,.thirdPreview #matches .matches-toolbar,.thirdPreview #matches .section-sub,.thirdPreview #my-team-section,.thirdPreview #heroStats,.thirdPreview .section:has(.tour-panel){display:none!important}
 #thirdBoard{scroll-margin-top:100px;margin:12px 0 26px;color:#eff6ff;--muted:#a8bed9;--ice:#80caff}
 .seedHead,.seedCard header,.seedFoot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .seedHead small,.seedCard small{color:var(--ice);font-weight:800;font-size:11px;letter-spacing:1.2px}
@@ -201,7 +201,7 @@ html[data-theme=light] .seedCard,html[data-theme=light] #seedSelect{background:w
 </main>
 
 <footer>
-  <div class="wrap footer-main"><div class="footer-brand"><strong>КУБОК РОССИИ U16</strong><p>Современный информационный сервис о турнире: расписание, результаты, таблицы и история соревнования.</p></div><div class="footer-nav"><a href="#upcoming">Матчи</a><a href="#crossovers">Стыковые матчи</a><a href="#overall">Таблицы</a><a href="/teams.html">Команды</a><a href="/stats">Статистика</a><a href="/tour-path.html">Посев 3-го тура</a><a href="#rules">Регламент</a><a href="#history">История</a><a class="admin-link" href="/admin">Администрирование</a></div></div>
+  <div class="wrap footer-main"><div class="footer-brand"><strong>КУБОК РОССИИ U16</strong><p>Современный информационный сервис о турнире: расписание, результаты, таблицы и история соревнования.</p></div><div class="footer-nav"><a href="#matches">Матчи</a><a href="#crossovers">Стыковые матчи</a><a href="#overall">Таблицы</a><a href="/teams.html">Команды</a><a href="/stats">Статистика</a><a href="/tour-path.html">Посев 3-го тура</a><a href="#rules">Регламент</a><a href="#history">История</a><a class="admin-link" href="/admin">Администрирование</a></div></div>
   <div class="wrap disclaimer">Независимый информационный проект о Кубке России U16. Проект не является официальным ресурсом, организатором соревнования или представителем Федерации хоккея России. Все товарные знаки, наименования и эмблемы принадлежат их правообладателям.</div>
 </footer>
 
@@ -354,6 +354,7 @@ let dataRefreshTimer=null;function scheduleDataRefresh(){clearTimeout(dataRefres
 </script>
 <script src="/crossover-schedule.js?v=20261105-1"></script>
 <script src="/analytics.js?v=20260820-1"></script>
+<script data-technical-results-ui="1" src="/technical-results-ui.js?v=20260908-1"></script>
 <script src="/maintenance.js?v=20260827-1"></script>
 <script src="/vote.js?v=20260822-1"></script>
 <script src="/team-links.js?v=20260823-1"></script>
@@ -711,12 +712,19 @@ html .mc-tab.active{border-bottom-color:#3189ed!important}
   function showSeed(){
     document.body.classList.toggle('thirdPreview',!!D.preview);
     const stage3=Number(D.stage.sort_order)===3;
+    const second=Number(D.stage.sort_order)===2;
+    document.querySelector('#matches .link-arrow')?.style.setProperty('display',second?'inline-flex':'none','important');
+    document.querySelector('.footer-main a[href="#crossovers"]')?.style.setProperty('display',second?'inline-flex':'none','important');
+    if(D.preview)document.querySelector('#status').textContent='Расписание третьего тура уточняется.';
     const nav=document.querySelector('.nav a[href="#pvDashboard"],.nav a[href="#matches"]');
     if(nav)nav.href=stage3?'#matches':'#pvDashboard';
     const groupNav=document.querySelector('.nav a[href="#groups"],.nav a[href="#thirdBoard"]');
     if(groupNav)groupNav.href=D.preview?'#thirdBoard':'#groups';
     document.querySelector('#overall .section-kicker').textContent=D.preview?'После двух туров':'Положение команд';
     if(!D.preview){board.replaceChildren();return}
+    const signature=JSON.stringify(D.seedRows.map(r=>[r.team_id,r.team,r.pts,r.place]));
+    if(board.childElementCount&&board.dataset.signature===signature)return;
+    board.dataset.signature=signature;
     const rows=D.seedRows;
     const cards=D.groups.map(g=>{
       const list=D.memberships.filter(m=>m.group_id===g.id).map(m=>rows.find(r=>r.team_id===m.team_id));
