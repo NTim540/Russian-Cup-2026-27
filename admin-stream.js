@@ -15,7 +15,13 @@
   function isValidUrl(v){if(!v)return true;try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)}catch{return false}}
   async function saveStream(card){
     const input=card.querySelector('.mstream'),btn=card.querySelector('.stream-admin-btn');if(!input||!btn)return;
-    const value=input.value.trim();
+    let value=input.value.trim();
+    if(/^<iframe\b/i.test(value)){
+      const src=value.match(/\ssrc\s*=\s*(["'])(.*?)\1/i)?.[2]?.replace(/&amp;/gi,'&');
+      const embedded=src&&vkFrame(src);
+      if(!embedded){alert('Вставьте код плеера VK Видео из меню «Поделиться».');return}
+      input.value=value=embedded;
+    }
     if(!isValidUrl(value)){alert('Ссылка должна начинаться с http:// или https://');input.focus();return}
     const old=btn.textContent;btn.disabled=true;btn.textContent='Сохраняю…';btn.classList.remove('saved');
     try{
@@ -35,6 +41,9 @@ function vkFrame(raw){
  const ext=u.pathname==='/video_ext.php';
  const owner=ext?u.searchParams.get('oid'):v?.[1],num=ext?u.searchParams.get('id'):v?.[2];
  if(!/^-?\d+$/.test(owner)||!/^\d+$/.test(num))return '';
+ if(ext&&!u.username&&!u.password&&!u.port){
+   u.protocol='https:';u.searchParams.set('autoplay','0');u.searchParams.delete('t');return u.href
+ }
  const p=new URLSearchParams({oid:owner,id:num,hd:'2',autoplay:'0'});
  if(u.searchParams.get('hash'))p.set('hash',u.searchParams.get('hash'));
  return 'https://vkvideo.ru/video_ext.php?'+p
@@ -89,7 +98,7 @@ function vkFrame(raw){
       if(card.querySelector('.mstream'))return;
       const m=matchById(card.dataset.id),extra=card.querySelector('.match-extra');if(!m||!extra)return;
       const field=document.createElement('div');field.className='field stream-admin-field';
-      field.innerHTML='<label>Ссылка на трансляцию</label><div class="stream-admin-row"><input class="input mstream" type="url" inputmode="url" placeholder="https://..." value="'+esc(m.stream_url||'')+'"><button class="btn sec stream-admin-btn" type="button">Сохранить ссылку</button></div><div class="stream-admin-help">Если ссылка заполнена, на публичном сайте появится кнопка «Смотреть трансляцию». Поле можно очистить, чтобы убрать кнопку.</div>';
+      field.innerHTML='<label>Ссылка на трансляцию или код плеера VK</label><div class="stream-admin-row"><input class="input mstream" type="text" inputmode="url" placeholder="https://..." value="'+esc(m.stream_url||'')+'"><button class="btn sec stream-admin-btn" type="button">Сохранить ссылку</button></div><div class="stream-admin-help">Если запись не открывается, вставьте код iframe из VK Видео. Сохранится только адрес плеера. При смене ссылки проверьте отметки заново.</div>';
       const clips=document.createElement('details');
       clips.style.marginTop='12px';
       clips.innerHTML='<summary style="cursor:pointer">Видеомоменты · Разметить запись</summary><div></div>';
