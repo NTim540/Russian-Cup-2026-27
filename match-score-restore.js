@@ -29,37 +29,121 @@ function ensureMainScore(){
   const pair=overallScore(),next=pair?`${pair[0]}:${pair[1]}`:'— : —';if(score.textContent!==next)score.textContent=next;score.classList.toggle('pending',!pair);
 }
 
-/* Native stream block. VK links are always normalized to the stable vk.com embed host. */
+function vkFrame(raw){
+ try{
+ const u=new URL(raw);
+ if(!/^(?:(?:m|www)\.)?(vkvideo\.ru|vk\.com|vk\.ru)$/i.test(u.hostname)||!/^https?:$/.test(u.protocol))return '';
+ const v=(u.searchParams.get('z')||u.pathname).match(/(?:^|\/)(?:video|live)(-?\d+)_(\d+)(?:[/?]|$)/i);
+ const ext=u.pathname==='/video_ext.php';
+ const owner=ext?u.searchParams.get('oid'):v?.[1],num=ext?u.searchParams.get('id'):v?.[2];
+ if(!/^-?\d+$/.test(owner)||!/^\d+$/.test(num))return '';
+ const p=new URLSearchParams({oid:owner,id:num,hd:'2',autoplay:'0'});
+ if(u.searchParams.get('hash'))p.set('hash',u.searchParams.get('hash'));
+ return 'https://vkvideo.ru/video_ext.php?'+p
+ }catch{return ''}
+}
+function moments(data){
+ const m=data.match,marks=m.video_moments,manual=marks?.source===m.stream_url?marks.times:{};
+ const start=Date.parse(m.game_date+'T'+String(m.start_time||'').slice(0,5)+':00+03:00');
+ const stored=(data.stored_events||[]).filter(e=>e.source!=='fhr');
+ const deltas=new Map(stored.map(e=>[e.source_event_key||'stored:'+e.id,(Date.parse(e.created_at)-start)/1000]));
+ const stamps=[...deltas.values()].filter(n=>n>=0&&n<=15000);
+ const tracking=stamps.length>=6&&Math.min(...stamps)<240&&Math.max(...stamps)>4200&&new Set(stamps.map(n=>Math.floor(n/60))).size>=6;
+ return (data.live?.events||[]).filter(e=>['GOAL','PENALTY','PENALTY_SHOT'].includes(e.event_type)).map(e=>{
+ const t=manual?.[e.key],exact=Number.isInteger(t)&&t>=0;
+ if(t===-1)return null;
+ const dt=deltas.get(e.key),game=Number(e.absolute_seconds);
+ const late=dt-game;
+ const plausible=tracking&&game>0&&dt>0&&dt<14400&&late>=0&&late<game*1.3+600&&[...deltas].every(([key,v])=>key===e.key||Math.abs(dt-v)>3);
+ if(!exact&&!plausible)return null;
+ return {e,exact,at:Math.max(0,exact?t-12:Math.max(game-12,Math.floor(dt)-240))}
+ }).filter(Boolean).sort((a,b)=>a.at-b.at)
+}
+function updateMoments(){
+ const sec=$('#stream'),frame=sec?.querySelector('iframe');
+ if(!frame||!D?.match||!vkFrame(D.match.stream_url)||vkFrame(D.match.stream_url)!==vkFrame(sec.dataset.streamKey))return;
+ const complete=finalState(),items=complete?moments(D):[];
+ const label=complete?'Запись матча':'Трансляция';
+ const nav=$('.section-tabs a[href="#stream"]');
+ if(nav&&nav.textContent!==label)nav.textContent=label;
+ const heading=sec.querySelector('h2');if(heading.textContent!==label)heading.textContent=label;
+ const key=JSON.stringify([complete,items.map(x=>[x.e.key,x.e.player,x.at,x.exact])]);
+ let pane=sec.querySelector('.cupMoments');
+ if(!pane){pane=document.createElement('div');pane.className='cupMoments';sec.querySelector('.match-stream-shell').append(pane)}
+ const time=n=>[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(v=>String(v).padStart(2,'0')).join(':');
+ const jump=i=>{
+   const point=items[i];if(!point)return;
+   const url=new URL(vkFrame(D.match.stream_url));url.searchParams.set('t',point.at+'s');url.searchParams.set('autoplay','1');
+   frame.src=url.href;
+   pane.querySelectorAll('button').forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
+   const link=sec.querySelector('.cupExternal'),target=new URL(D.match.stream_url);
+   target.searchParams.set('t',point.at+'s');link.href=target.href;
+   sec.querySelector('.match-stream-caption span').textContent=(point.exact?'Повтор с ':'Ориентировочно с ')+time(point.at);
+   frame.scrollIntoView({block:'center',behavior:'smooth'});
+ };
+ if(pane.dataset.key!==key){
+   pane.dataset.key=key;
+   pane.innerHTML=items.length?'<h3>Видеомоменты</h3><div class="cupClips"></div><p>'+(items.some(x=>!x.exact)?'≈ Примерное начало эпизода по времени обновления протокола. Заставка и задержка эфира могут сместить момент.':'Повтор начинается за 12 секунд до события.')+'</p>':'';
+   items.forEach(({e,at,exact},i)=>{
+    const btn=document.createElement('button');btn.type='button';
+    const title=e.event_type==='GOAL'?'Гол':e.event_type==='PENALTY'?'Удаление':'Штрафной бросок';
+    btn.innerHTML='<b>▶ '+title+' · '+esc(e.absolute_clock||e.clock)+'</b><span>'+esc(e.player||e.team_name||'')+'</span><small>'+(exact?'':'≈ ')+time(at)+'</small>';
+    btn.onclick=()=>jump(i);pane.querySelector('.cupClips').append(btn);
+   });
+ }
+ document.querySelectorAll('#live [data-cup-key]').forEach(card=>{
+   const i=items.findIndex(v=>v.e.key===card.dataset.cupKey);
+   let btn=card.querySelector('.cupReplay');
+   if(i<0){btn?.remove();return}
+   if(!btn){btn=document.createElement('button');btn.type='button';btn.className='cupReplay';card.querySelector('.event-copy')?.append(btn)}
+   const caption='▶ '+(items[i].exact?'Смотреть момент':'Момент ≈ '+time(items[i].at));
+   if(btn.textContent!==caption)btn.textContent=caption;
+   btn.onclick=ev=>{ev.stopPropagation();jump(i)};
+ });
+}
 function streamEmbedUrl(raw){
   const url=String(raw||'').trim();if(!url)return'';
   try{
     const u=new URL(url),h=u.hostname.replace(/^www\./,'').toLowerCase();
     if(h==='youtu.be'){const id=u.pathname.split('/').filter(Boolean)[0];return id?`https://www.youtube.com/embed/${id}`:''}
-    if(h.endsWith('youtube.com')){const id=u.searchParams.get('v')||u.pathname.match(/\/(?:embed|shorts|live)\/([^/?#]+)/)?.[1];return id?`https://www.youtube.com/embed/${id}`:''}
-    if(h.endsWith('rutube.ru')){const id=u.pathname.match(/\/(?:video|play\/embed)\/([a-z0-9_-]+)/i)?.[1];return id?`https://rutube.ru/play/embed/${id}`:''}
-    if(h.endsWith('vk.com')||h.endsWith('vkvideo.ru')||h.endsWith('vk.ru')){
-      if(/video_ext\.php/i.test(u.pathname)){u.hostname='vk.com';u.protocol='https:';return u.toString()}
-      const m=u.pathname.match(/\/video(-?\d+)_(-?\d+)/i);if(m)return`https://vk.com/video_ext.php?oid=${m[1]}&id=${m[2]}&hd=2&autoplay=0`;
-      return'';
-    }
-    if(/\/(embed|player)\//i.test(u.pathname)||/player|embed/i.test(u.pathname))return url;
-    return'';
+    if(h==='youtube.com'||h.endsWith('.youtube.com')){const id=u.searchParams.get('v')||u.pathname.match(/\/(?:embed|shorts|live)\/([^/?#]+)/)?.[1];return id?`https://www.youtube.com/embed/${id}`:''}
+    if(h==='rutube.ru'||h.endsWith('.rutube.ru')){const id=u.pathname.match(/\/(?:video|play\/embed)\/([a-z0-9_-]+)/i)?.[1];return id?`https://rutube.ru/play/embed/${id}`:''}
+    return vkFrame(raw);
   }catch{return''}
 }
 function installStreamCss(){
   if(document.getElementById('match-stream-native-css'))return;
-  const s=document.createElement('style');s.id='match-stream-native-css';s.textContent=`#stream{padding-top:8px}.match-stream-shell{border:1px solid rgba(127,198,255,.14);border-radius:14px;background:linear-gradient(180deg,rgba(10,27,45,.92),rgba(6,18,31,.96));padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.14)}.match-stream-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#07111f}.match-stream-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}.match-stream-placeholder{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}.match-stream-play{width:74px;height:74px;margin:0 auto 17px;border:1px solid rgba(127,198,255,.22);border-radius:50%;display:grid;place-items:center;background:rgba(35,135,217,.12);font-size:27px;padding-left:4px}.match-stream-placeholder strong{display:block;font-size:clamp(22px,3vw,34px)}.match-stream-placeholder p{margin:9px auto 0;color:#8fa2b7;font-size:11px;line-height:1.6}.match-stream-open{display:inline-flex;margin-top:16px;padding:10px 14px;border-radius:8px;background:#1c66be;color:#fff!important;font-size:10px;font-weight:950}.match-stream-caption{display:flex;justify-content:space-between;gap:12px;padding:11px 3px 0;color:#7f93a8;font-size:9px}.match-stream-live{color:#ff717b;font-weight:950;text-transform:uppercase}@media(max-width:760px){.match-stream-shell{padding:8px}.match-stream-frame{border-radius:8px}.match-stream-caption{flex-direction:column}}`;
+  const s=document.createElement('style');s.id='match-stream-native-css';s.textContent=`#stream{padding-top:12px;scroll-margin-top:135px}#stream[hidden]{display:none!important}
+#stream .match-stream-shell{max-width:980px;margin:auto}.cupExternal{color:#8ed6ff;font-size:13px;font-weight:700}
+.cupMoments:empty{display:none}.cupMoments{color:white;padding:2px 6px 6px}.cupMoments h3{margin:12px 0;font-size:18px}
+.cupMoments p{font-size:12px;line-height:1.55;color:#aec4df;margin:10px 0 0}
+.cupClips{display:flex;gap:9px;overflow-x:auto;padding-bottom:7px;scroll-snap-type:x proximity}
+.cupClips button,.cupReplay{background:#122e51;border:1px solid #3c608a;border-radius:10px;color:#c7e4ff;cursor:pointer;font:700 13px/1.35 system-ui;padding:10px 13px;text-align:left}
+.cupClips button{display:grid;gap:5px;flex:0 0 196px;scroll-snap-align:start}.cupClips b{color:#70d3ff}.cupClips small{color:#abc6e8}
+.cupClips button:hover,.cupClips button[aria-pressed=true],.cupReplay:hover{background:#155599;border-color:#76cfff;color:white}
+.cupReplay{margin-top:8px;font-size:12px;padding:7px 10px}.cupClips span{overflow-wrap:anywhere}
+@media(max-width:680px){#stream .match-stream-shell{padding:7px}.cupClips button{flex-basis:160px}.cupReplay{font-size:11px}}
+.match-stream-shell{border:1px solid rgba(127,198,255,.14);border-radius:14px;background:linear-gradient(180deg,rgba(10,27,45,.92),rgba(6,18,31,.96));padding:14px;box-shadow:0 8px 24px rgba(0,0,0,.14)}.match-stream-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#07111f}.match-stream-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}.match-stream-placeholder{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center}.match-stream-play{width:74px;height:74px;margin:0 auto 17px;border:1px solid rgba(127,198,255,.22);border-radius:50%;display:grid;place-items:center;background:rgba(35,135,217,.12);font-size:27px;padding-left:4px}.match-stream-placeholder strong{display:block;font-size:clamp(22px,3vw,34px)}.match-stream-placeholder p{margin:9px auto 0;color:#8fa2b7;font-size:11px;line-height:1.6}.match-stream-open{display:inline-flex;margin-top:16px;padding:10px 14px;border-radius:8px;background:#1c66be;color:#fff!important;font-size:10px;font-weight:950}.match-stream-caption{display:flex;justify-content:space-between;gap:12px;padding:11px 3px 0;color:#7f93a8;font-size:9px}.match-stream-live{color:#ff717b;font-weight:950;text-transform:uppercase}@media(max-width:760px){.match-stream-shell{padding:8px}.match-stream-frame{border-radius:8px}.match-stream-caption{flex-direction:column}}`;
   document.head.appendChild(s);
 }
 function buildStream(raw){
   const src=streamEmbedUrl(raw),has=Boolean(raw),section=document.createElement('section');section.className='section wrap';section.id='stream';section.dataset.streamKey=raw||'none';
   section.innerHTML=`<div class="section-head"><div><div class="section-kicker">Видео · матч</div><h2 class="section-title">Трансляция</h2></div><div class="section-note">Смотрите матч прямо в матч-центре, не покидая страницу.</div></div><div class="match-stream-shell"><div class="match-stream-frame">${src?`<iframe src="${esc(src)}" title="Трансляция матча" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock" allowfullscreen></iframe>`:`<div class="match-stream-placeholder"><div><div class="match-stream-play">▶</div><strong>${has?'Трансляция доступна':'Трансляция появится здесь'}</strong><p>${has?'Откройте эфир на площадке трансляции.':'Как только к матчу будет добавлена ссылка на эфир, видео появится здесь автоматически.'}</p>${has?`<a class="match-stream-open" href="${esc(raw)}" target="_blank" rel="noopener noreferrer">Смотреть трансляцию</a>`:''}</div></div>`}</div><div class="match-stream-caption"><span>${has?'Источник трансляции привязан к этому матчу':'Ожидаем ссылку на трансляцию'}</span><span class="match-stream-live">${has?'Видео':'Матч-центр'}</span></div></div>`;
+  if(src){
+    const link=document.createElement('a');link.className='cupExternal';link.href=raw;link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent=vkFrame(raw)?'Открыть в VK Видео ↗':'Открыть отдельно ↗';
+    section.querySelector('.match-stream-live').replaceWith(link);
+  }
   return section;
 }
 function ensureStream(){
-  installStreamCss();const lines=$('#lines');if(!lines)return;const raw=$('.stream-btn')?.href||'',key=raw||'none';let sec=$('#stream');
+  installStreamCss();const lines=$('.sticky-tabs');if(!lines)return;const link=$('.stream-btn'),raw=/^https?:$/.test(link?.protocol)?link.href:'',key=raw||'none';let sec=$('#stream');
   if(!sec||sec.dataset.streamKey!==key){const next=buildStream(raw);if(sec)sec.replaceWith(next);else lines.insertAdjacentElement('afterend',next)}else if(sec.previousElementSibling!==lines)lines.insertAdjacentElement('afterend',sec);
-  const nav=$('.section-tabs');if(nav&&!nav.querySelector('a[href="#stream"]')){const a=document.createElement('a');a.href='#stream';a.textContent='Трансляция';nav.appendChild(a)}
+  if(link&&streamEmbedUrl(raw)){link.onclick=e=>{if(!e.ctrlKey&&!e.metaKey){e.preventDefault();$('#stream').scrollIntoView({block:'start'})}};if(D&&finalState()&&link.textContent!=='▶ Смотреть запись')link.textContent='▶ Смотреть запись'}
+  const current=$('#stream');current.hidden=!raw;
+  if(!raw){$('.section-tabs a[href="#stream"]')?.remove();return}
+  const nav=$('.section-tabs');if(nav&&!nav.querySelector('a[href="#stream"]')){const a=document.createElement('a');a.href='#stream';a.textContent='Трансляция';nav.prepend(a)}
+  updateMoments()
 }
 
 /* Keep the existing page and video iframe alive while the protocol refreshes. */
@@ -160,7 +244,7 @@ function applyMarkers(){
   if(fin)timeline.prepend(marker('final','60:00','КОНЕЦ МАТЧА',finalPair(),finishSuffix()));
   if(activeState()||fin)timeline.appendChild(marker('start','00:00','НАЧАЛО МАТЧА'));
 }
-async function refreshRules(){if(!Number.isInteger(matchId)||matchId<1)return;try{const r=await fetch(`${EDGE}?match_id=${matchId}`,{cache:'default'}),b=await r.json();if(r.ok){D=b;applyPregame();applyMarkers()}}catch{}}
+async function refreshRules(){if(!Number.isInteger(matchId)||matchId<1)return;try{const r=await fetch(`${EDGE}?match_id=${matchId}`,{cache:'default'}),b=await r.json();if(r.ok){D=b;applyPregame();applyMarkers();ensureStream()}}catch{}}
 
 function applyLayout(){normalizeExtraPeriods();ensureMainScore();ensureStream();applyPregame();applyMarkers()}
 let queued=false;const main=$('#main');if(main){new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;applyLayout()})}).observe(main,{childList:true});main.addEventListener('cup:soft-refresh',()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;applyLayout()})})}
