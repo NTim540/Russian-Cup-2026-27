@@ -37,6 +37,9 @@ function vkFrame(raw){
  const ext=u.pathname==='/video_ext.php';
  const owner=ext?u.searchParams.get('oid'):v?.[1],num=ext?u.searchParams.get('id'):v?.[2];
  if(!/^-?\d+$/.test(owner)||!/^\d+$/.test(num))return '';
+ if(ext&&!u.username&&!u.password&&!u.port){
+   u.protocol='https:';u.searchParams.set('autoplay','0');u.searchParams.delete('t');return u.href
+ }
  const p=new URLSearchParams({oid:owner,id:num,hd:'2',autoplay:'0'});
  if(u.searchParams.get('hash'))p.set('hash',u.searchParams.get('hash'));
  return 'https://vkvideo.ru/video_ext.php?'+p
@@ -61,7 +64,7 @@ function moments(data){
 }
 function updateMoments(){
  const sec=$('#stream'),frame=sec?.querySelector('iframe');
- if(!frame||!D?.match||!vkFrame(D.match.stream_url)||vkFrame(D.match.stream_url)!==vkFrame(sec.dataset.streamKey))return;
+ if(!frame||!D?.match||!vkFrame(D.match.stream_url)||vkFrame(D.match.stream_url)!==vkFrame(sec.dataset.streamKey)){document.querySelectorAll('.cupReplay').forEach(el=>el.remove());return}
  const complete=finalState(),items=complete?moments(D):[];
  const label=complete?'Запись матча':'Трансляция';
  const nav=$('.section-tabs a[href="#stream"]');
@@ -76,7 +79,7 @@ function updateMoments(){
    const url=new URL(vkFrame(D.match.stream_url));url.searchParams.set('t',point.at+'s');url.searchParams.set('autoplay','1');
    frame.src=url.href;
    pane.querySelectorAll('button').forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
-   const link=sec.querySelector('.cupExternal'),target=new URL(D.match.stream_url);
+   const link=sec.querySelector('.cupExternal'),target=new URL(link.href);
    target.searchParams.set('t',point.at+'s');link.href=target.href;
    sec.querySelector('.match-stream-caption span').textContent=(point.exact?'Повтор с ':'Ориентировочно с ')+time(point.at);
    frame.scrollIntoView({block:'center',behavior:'smooth'});
@@ -128,9 +131,14 @@ function installStreamCss(){
 }
 function buildStream(raw){
   const src=streamEmbedUrl(raw),has=Boolean(raw),section=document.createElement('section');section.className='section wrap';section.id='stream';section.dataset.streamKey=raw||'none';
-  section.innerHTML=`<div class="section-head"><div><div class="section-kicker">Видео · матч</div><h2 class="section-title">Трансляция</h2></div><div class="section-note">Смотрите матч прямо в матч-центре, не покидая страницу.</div></div><div class="match-stream-shell"><div class="match-stream-frame">${src?`<iframe src="${esc(src)}" title="Трансляция матча" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock" allowfullscreen></iframe>`:`<div class="match-stream-placeholder"><div><div class="match-stream-play">▶</div><strong>${has?'Трансляция доступна':'Трансляция появится здесь'}</strong><p>${has?'Откройте эфир на площадке трансляции.':'Как только к матчу будет добавлена ссылка на эфир, видео появится здесь автоматически.'}</p>${has?`<a class="match-stream-open" href="${esc(raw)}" target="_blank" rel="noopener noreferrer">Смотреть трансляцию</a>`:''}</div></div>`}</div><div class="match-stream-caption"><span>${has?'Источник трансляции привязан к этому матчу':'Ожидаем ссылку на трансляцию'}</span><span class="match-stream-live">${has?'Видео':'Матч-центр'}</span></div></div>`;
+  section.innerHTML=`<div class="section-head"><div><div class="section-kicker">Видео · матч</div><h2 class="section-title">Трансляция</h2></div><div class="section-note">Смотрите матч прямо в матч-центре, не покидая страницу.</div></div><div class="match-stream-shell"><div class="match-stream-frame">${src?`<iframe src="${esc(src)}" title="Трансляция матча" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; screen-wake-lock" allowfullscreen></iframe>`:`<div class="match-stream-placeholder"><div><div class="match-stream-play">▶</div><strong>${has?'Трансляция доступна':'Трансляция появится здесь'}</strong><p>${has?'Откройте эфир на площадке трансляции.':'Как только к матчу будет добавлена ссылка на эфир, видео появится здесь автоматически.'}</p>${has?`<a class="match-stream-open" href="${esc(raw)}" target="_blank" rel="noopener noreferrer">Смотреть трансляцию</a>`:''}</div></div>`}</div><div class="match-stream-caption"><span>${has?'Если плеер недоступен, откройте видео отдельно':'Ожидаем ссылку на трансляцию'}</span><span class="match-stream-live">${has?'Видео':'Матч-центр'}</span></div></div>`;
   if(src){
-    const link=document.createElement('a');link.className='cupExternal';link.href=raw;link.target='_blank';link.rel='noopener noreferrer';
+    const link=document.createElement('a');link.className='cupExternal';link.href=raw;
+    if(vkFrame(raw)&&new URL(raw).pathname==='/video_ext.php'){
+      const params=new URL(src).searchParams;
+      link.href='https://vkvideo.ru/video'+params.get('oid')+'_'+params.get('id')
+    }
+    link.target='_blank';link.rel='noopener noreferrer';
     link.textContent=vkFrame(raw)?'Открыть в VK Видео ↗':'Открыть отдельно ↗';
     section.querySelector('.match-stream-live').replaceWith(link);
   }
