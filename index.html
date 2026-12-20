@@ -808,20 +808,20 @@ html .mc-tab.active{border-bottom-color:#3189ed!important}
   // Match cards: three rounded, horizontal cards per row instead of a full-width match list.
   // Tentative only. Keep these out of the results feed, live sync and standings.
   function thirdDraft(groups){
-    // Tour II pairings, indexed by the order of the teams in each approved column.
-    const pairs={1:['13','54','41','25','12','34','51','23','42','35'],
-      2:['35','24','52','41','12','34','13','45','23','51'],
-      3:['41','25','15','23','12','34','31','54','42','53'],
-      4:['15','23','41','52','12','34','31','45','24','53']};
+    // Page 3 of the preseason calendar: slots reference each approved group column.
+    const rounds=[[1,'12','34'],[2,'14','25'],[3,'15','23'],[5,'24','35'],[6,'13','54']];
     const games=[];
-    for(const [a,b,start] of [[3,4,4],[1,2,13]]){
+    for(const [a,b,start,firstNo] of [[3,4,4,92],[1,2,13,117]]){
       for(const number of [a,b]){
         const {ids}=groups.find(g=>g.number===number);
-        pairs[number].forEach(([h,v],i)=>games.push({
-          day:start+[1,2,3,5,6][Math.floor(i/2)],groups:[number],ids:[ids[h-1],ids[v-1]]
-        }));
+        let no=firstNo+(number===a?0:10);
+        for(const [offset,...pairs] of rounds){
+          for(const [h,v] of pairs)games.push({
+            no:no++,day:start+offset,groups:[number],ids:[ids[h-1],ids[v-1]]
+          });
+        }
       }
-      for(let place=1;place<=5;place++)games.push({day:start+7,groups:[a,b],place});
+      for(let place=1;place<=5;place++)games.push({no:firstNo+19+place,day:start+7,groups:[a,b],place});
     }
     return games.sort((a,b)=>a.day-b.day);
   }
@@ -831,7 +831,7 @@ html .mc-tab.active{border-bottom-color:#3189ed!important}
     const options=officialThird.map(g=>'<option value="g'+g.number+'">Группа '+g.number+' · '+g.dates+'</option>').join('')+
       [...D.teams].sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(t=>'<option value="t'+Number(t.id)+'">'+esc(t.name)+'</option>').join('');
     list.innerHTML=`<div class="janNote"><div><strong>Предварительное расписание · Январь 2027</strong>
-    <p>СБ «Море Спорта». Группы и сроки заездов утверждены. Даты игр и пары рассчитаны по календарю второго тура. Порядок команд условный. Время и арены уточняются.</p>
+    <p>СБ «Море Спорта». Даты, пары и номера матчей указаны по схеме начала сезона с учётом утверждённых групп. Возможны изменения. Время начала и арены уточняются.</p>
     <a href="https://junior.fhr.ru/tournaments/kubokrossii-25008909/calendar/" target="_blank" rel="noopener">Календарь ФХР ↗</a></div>
     <select aria-label="Фильтр предварительного расписания"><option value="">Все группы и команды</option><option value="cross">Стыковые матчи</option>${options}</select></div>
     <div id="janGames"></div>`;
@@ -848,8 +848,8 @@ html .mc-tab.active{border-bottom-color:#3189ed!important}
         const batch=filtered.filter(m=>m.day===day),first=batch[0];
         const date=new Date(Date.UTC(2027,0,day)).toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long',timeZone:'UTC'});
         const body=first.place&&id?'<div class="janPair"><small>Стыковой матч</small><span>'+esc(team(id))+' сыграет с командой, которая займёт такое же место в группе '+first.groups.find(n=>n!==group)+'.</span></div>':
-        batch.map(m=>m.place?`<div class="janPair"><small>Стыковой матч</small><span>${m.place}-е место группы ${m.groups[0]} — ${m.place}-е место группы ${m.groups[1]}</span></div>`:
-        `<div class="janPair"><small>Группа ${m.groups[0]}</small><div>${side(m.ids[0])}<i>—</i>${side(m.ids[1])}</div></div>`).join('');
+        batch.map(m=>m.place?`<div class="janPair"><small>№ ${m.no}<br>Стыковой матч</small><span>${m.place}-е место группы ${m.groups[0]} — ${m.place}-е место группы ${m.groups[1]}</span></div>`:
+        `<div class="janPair"><small>№ ${m.no}<br>Группа ${m.groups[0]}</small><div>${side(m.ids[0])}<i>—</i>${side(m.ids[1])}</div></div>`).join('');
         return '<article><header><b>'+esc(date)+'</b><small>Предварительно</small></header>'+body+'</article>';
       }).join('');
     }
