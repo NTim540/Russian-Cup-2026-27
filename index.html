@@ -103,14 +103,19 @@
   <script defer src="/winter.js?v=2627"></script>
 <style>
 #matches{scroll-margin-top:94px}
-.thirdPreview #matchList{--jan-bg:#0d213c;--jan-text:#eef6ff;--jan-sub:#a8c9ec;--jan-line:#74ade232;color:var(--jan-text);min-width:0;grid-template-columns:minmax(0,1fr)}
-html[data-theme=light] .thirdPreview #matchList{--jan-bg:#fff;--jan-text:#102d4d;--jan-sub:#185690;--jan-line:#97b9d65c}
+:is(.thirdPreview,.thirdCalendar) #matchList{--jan-bg:#0d213c;--jan-text:#eef6ff;--jan-sub:#a8c9ec;--jan-line:#74ade232;color:var(--jan-text);min-width:0;grid-template-columns:minmax(0,1fr)}
+html[data-theme=light] :is(.thirdPreview,.thirdCalendar) #matchList{--jan-bg:#fff;--jan-text:#102d4d;--jan-sub:#185690;--jan-line:#97b9d65c}
 .janNote,#janGames article{border-radius:15px;background:var(--jan-bg);border:1px solid var(--jan-line);overflow:hidden}
 .janNote{display:flex;align-items:center;gap:15px;flex-wrap:wrap;padding:18px;border-left:4px solid #e8ba66}
 .janNote>div{flex:1 1 420px}.janNote strong{font-size:19px}.janNote p{line-height:1.55;font-size:14px;color:var(--jan-sub);margin:7px 0}
 .janNote a{font-size:13px;font-weight:700;color:var(--jan-sub)}
 .janNote select{background:var(--jan-bg);color:var(--jan-text);border:1px solid var(--jan-sub);border-radius:9px;font-size:16px;padding:12px;max-width:100%}
-#janGames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+#janGames{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+.thirdCalendar #matches .matches-toolbar{display:none!important}
+#matches a.pv-match-card{color:inherit;text-decoration:none}
+#matches .pv-slot-mark{width:51px;height:51px;border-radius:50%;display:grid;place-items:center;border:1px dashed #7b9cc0;color:#a8c9ec;font-size:22px;font-weight:850}
+#matches .janFilter{display:flex;gap:8px;flex-wrap:wrap}
+#matches .janFilter select{flex:1;min-width:0}
 #janGames header{display:flex;align-items:center;justify-content:space-between;padding:15px;background:linear-gradient(115deg,#2175ce40,transparent);text-transform:uppercase;font-size:16px}
 #janGames small{font-size:11px;font-weight:700;color:var(--jan-sub);text-transform:uppercase}
 .janPair{padding:12px 15px;border-top:1px solid var(--jan-line);font-weight:700;font-size:14px;display:grid;grid-template-columns:85px 1fr;align-items:center;gap:8px;line-height:1.4}
@@ -225,6 +230,7 @@ html[data-theme=light] .seedCard,html[data-theme=light] #seedSelect{background:w
 
 <script src="/cup-fallback.js?v=20260929-3"></script>
 <script src="/standings-rules.js?v=20261105-live-fix"></script>
+<script src="/third-calendar.js?v=20261226-1"></script>
 <script>
 const API='/public-api/russian-cup';
 let C,D;
@@ -262,7 +268,7 @@ function renderMatches(){const gf=$('#gf').value,sf=$('#sf').value,today=new Dat
 function renderWinner(rows){const section=$('#winnerSection'),card=$('#winnerCard');section.style.display='none';const fifth=Number(D.stage.sort_order)===5;const golden=D.groups.find(g=>/золот/i.test(g.name||''));if(!fifth||!golden)return;const matches=D.matches.filter(m=>String(m.group_id)===String(golden.id));if(!matches.length||!matches.every(done))return;const w=groupRows(golden,D.settings)[0];if(!w||w.unresolved)return;section.style.display='block';card.classList.add('show');$('#winnerLabel').textContent='Победитель Кубка России U16';$('#winnerName').textContent=w.team;$('#winnerStats').textContent=w.gp+' матчей · '+w.w+' побед · '+w.pts+' очков · шайбы '+w.gf+':'+w.ga}
 function render(){const s=D.settings;document.title=D.tournament.name;$('#name').textContent=D.tournament.name;$('#season').textContent=D.tournament.season||'Турнир';$('#heroTitle').innerHTML=esc(D.tournament.name).replace(' U16','<br>U16');$('#stageLabel').textContent=D.stage.name+(D.stage.start_date&&D.stage.end_date?' · '+fmtShort(D.stage.start_date)+' — '+fmtShort(D.stage.end_date):'');const o=overall(s);const finished=D.matches.filter(done).length;$('#heroStats').innerHTML='<div class="stat"><strong>'+D.teams.length+'</strong><span>команд</span></div><div class="stat"><strong>'+D.groups.length+'</strong><span>группы</span></div><div class="stat"><strong>'+D.matches.length+'</strong><span>матчей</span></div><div class="stat"><strong>'+finished+'</strong><span>сыграно</span></div>';$('#tourName').textContent=D.stage.name;$('#tourDates').textContent=D.stage.start_date&&D.stage.end_date?fmtLong(D.stage.start_date)+' — '+fmtLong(D.stage.end_date):'Даты этапа уточняются';$('#tourFacts').innerHTML='<div class="fact"><strong>'+D.teams.length+'</strong><span>команд</span></div><div class="fact"><strong>'+D.groups.length+'</strong><span>группы</span></div><div class="fact"><strong>'+D.matches.length+'</strong><span>матчей</span></div><div class="fact"><strong>'+finished+'</strong><span>завершено</span></div>';$('#overallTable').innerHTML=table(o,true);const groups=[...D.groups].sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));$('#groupTables').innerHTML=groups.map(g=>{const rows=groupRows(g,s),doneCount=D.matches.filter(m=>m.group_id===g.id&&done(m)).length,total=D.matches.filter(m=>m.group_id===g.id).length;return'<article class="card group-card hover-card" data-code="'+esc(g.code)+'"><div class="group-card-head"><strong>'+esc(g.name||'Группа '+g.code)+'</strong><span>'+doneCount+' / '+total+' матчей</span></div><div class="table-wrap"><table>'+table(rows,true)+'</table></div></article>'}).join('');$('#gf').innerHTML='<option value="ALL">Все группы</option>'+groups.map(g=>'<option value="'+g.id+'">'+esc(g.name||g.code)+'</option>').join('');$('#pointsRule').textContent='Победа — '+s.win_points+' очк., поражение в ОТ/по буллитам — '+s.ot_loss_points+' очк., поражение в основное время — '+s.regulation_loss_points+' очк.';renderUpcoming();renderMatches();renderWinner(o);$('#status').textContent=D.preview?'СБ «Море Спорта» · Календарь ФХР':'Данные обновляются автоматически.';activateReveal()}
 // Render recently viewed data immediately on repeat visits, then always refresh from the live API.
-const HOME_CACHE_VERSION='v7-approved-20261220';
+const HOME_CACHE_VERSION='v8-third-20261226';
 function readHomeCache(key,maxAge){
   try{const x=JSON.parse(sessionStorage.getItem('cup:home:'+HOME_CACHE_VERSION+':'+key)||'null');return x&&Date.now()-x.at<maxAge?x.value:null}catch{return null}
 }
@@ -303,7 +309,7 @@ const initialDataPromise=j('/api/data?tournament_slug='+encodeURIComponent(initi
 let homeLoadSerial=0,usedInitial=false;
 async function loadCatalog(){
   C=readHomeCache('catalog',5*60*1000);
-  if(!C){C=await j('/api/catalog');writeHomeCache('catalog',C)}
+  if(!C){C=await j('/api/catalog?v=third-20261226');writeHomeCache('catalog',C)}
   $('#tournament').innerHTML=C.tournaments.map(t=>'<option value="'+t.slug+'">'+esc(t.name)+' '+esc(t.season||'')+'</option>').join('');
   const q=new URLSearchParams(location.search);let slug=q.get('t')||C.tournaments[0]?.slug;
   if(!C.tournaments.some(t=>t.slug===slug))slug=C.tournaments[0]?.slug;
@@ -740,7 +746,8 @@ html .mc-tab.active{border-bottom-color:#3189ed!important}
   function showSeed(){
     document.body.classList.toggle('thirdPreview',!!D.preview);
     const stage3=Number(D.stage.sort_order)===3;
-    document.querySelector('#matches h2').textContent=D.preview?'Календарь третьего тура':'Все матчи';
+    document.body.classList.toggle('thirdCalendar',stage3&&D.tournament.slug===cupSlug);
+    document.querySelector('#matches h2').textContent=stage3&&D.tournament.slug===cupSlug?'Календарь третьего тура':'Все матчи';
     const second=Number(D.stage.sort_order)===2;
     document.querySelector('#matches .link-arrow')?.style.setProperty('display',second?'inline-flex':'none','important');
     document.querySelector('.footer-main a[href="#crossovers"]')?.style.setProperty('display',second?'inline-flex':'none','important');
@@ -806,99 +813,75 @@ html .mc-tab.active{border-bottom-color:#3189ed!important}
   });
 
   // Match cards: three rounded, horizontal cards per row instead of a full-width match list.
-  // Official FHR calendar, checked 26 December 2026. Keep these fixtures separate
-  // from results, live sync and standings until the actual third stage is loaded.
-  function thirdDraft(groups){
-    const venue='ЛА «Море спорта»';
-    // [match no, January day, Moscow time, group number, home team ID, away team ID]
-    const groupGames=[
-      [91,5,"13:00",3,1,2],
-      [92,5,"17:00",3,8,4],
-      [93,6,"13:00",3,1,8],
-      [94,6,"17:00",3,12,2],
-      [95,7,"13:00",3,8,12],
-      [96,7,"17:00",3,4,1],
-      [97,9,"13:00",3,2,4],
-      [98,9,"17:00",3,12,1],
-      [99,10,"13:00",3,4,12],
-      [100,10,"17:00",3,2,8],
-      [101,5,"13:30",4,15,3],
-      [102,5,"17:30",4,13,9],
-      [103,6,"13:30",4,15,13],
-      [104,6,"17:30",4,5,3],
-      [105,7,"13:30",4,13,5],
-      [106,7,"17:30",4,9,3],
-      [107,9,"13:30",4,3,9],
-      [108,9,"17:30",4,5,15],
-      [109,10,"13:30",4,9,5],
-      [110,10,"17:30",4,3,13],
-      [116,14,"13:00",1,10,18],
-      [117,14,"17:00",1,14,20],
-      [118,15,"13:00",1,10,14],
-      [119,15,"17:00",1,16,18],
-      [120,16,"13:00",1,14,16],
-      [121,16,"17:00",1,20,10],
-      [122,18,"13:00",1,18,20],
-      [123,18,"17:00",1,16,10],
-      [124,19,"13:00",1,20,16],
-      [125,19,"17:00",1,18,14],
-      [126,14,"13:30",2,6,7],
-      [127,14,"17:30",2,19,17],
-      [128,15,"13:30",2,6,19],
-      [129,15,"17:30",2,11,7],
-      [130,16,"13:30",2,19,11],
-      [131,16,"17:30",2,17,6],
-      [132,18,"13:30",2,7,17],
-      [133,18,"17:30",2,11,6],
-      [134,19,"13:30",2,17,11],
-      [135,19,"17:30",2,7,19]
-    ].map(([no,day,time,group,home,away])=>({no,day,time,venue,groups:[group],ids:[home,away]}));
-    // [match no, January day, Moscow time, first group, second group, place]
-    const crossGames=[
-      [111,11,"13:00",3,4,2],
-      [112,11,"17:00",3,4,1],
-      [113,11,"10:00",3,4,5],
-      [114,11,"13:30",3,4,3],
-      [115,11,"17:30",3,4,4],
-      [136,20,"13:00",1,2,2],
-      [137,20,"17:00",1,2,1],
-      [138,20,"10:00",1,2,5],
-      [139,20,"13:30",1,2,3],
-      [140,20,"17:30",1,2,4]
-    ].map(([no,day,time,a,b,place])=>({no,day,time,venue,groups:[a,b],place}));
-    return [...groupGames,...crossGames].sort((a,b)=>a.day-b.day||a.time.localeCompare(b.time)||a.no-b.no);
-  }
+  // Third-round fixtures use their real database match IDs; the ten unresolved
+  // crossover slots are visible only in the calendar and never enter standings.
+  function thirdDraft(groups){return CupThirdCalendar.fixtures()}
   const thirdGroupLabel=n=>'Группа '+n+' ('+['','А-III','Б-III','В-III','Г-III'][n]+')';
-  let draftFilter='';
+  let draftFilter='',draftStatus='ALL';
+  function thirdCalendarMatches(){
+    const fixtures=thirdDraft(officialThird);
+    const byNo=new Map(fixtures.map(g=>[g.no,g]));
+    const groupNumber=m=>D.groups.find(g=>Number(g.id)===Number(m.group_id))?.sort_order;
+    const confirmed=D.preview?fixtures.filter(g=>g.ids).map(CupThirdCalendar.asMatch):D.matches;
+    const actual=confirmed.map(m=>{
+      const slot=byNo.get(Number(m.game_no));
+      return {...m,slot_groups:slot?.place?slot.groups:(m.slot_groups||[groupNumber(m)]),slot_place:slot?.place,officialSlot:slot};
+    });
+    const existing=new Set(actual.map(m=>Number(m.game_no)));
+    const pending=fixtures.filter(g=>g.place&&!existing.has(g.no)).map(CupThirdCalendar.asMatch);
+    return [...actual,...pending].sort((a,b)=>String(a.game_date).localeCompare(String(b.game_date))||String(a.start_time||'99:99').localeCompare(String(b.start_time||'99:99'))||a.game_no-b.game_no);
+  }
   function showDraft(list){
-    const games=thirdDraft(officialThird);
+    const games=thirdCalendarMatches();
     const options=officialThird.map(g=>'<option value="g'+g.number+'">'+thirdGroupLabel(g.number)+' · '+g.dates+'</option>').join('')+
       [...D.teams].sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(t=>'<option value="t'+Number(t.id)+'">'+esc(t.name)+'</option>').join('');
-    list.innerHTML=`<div class="janNote"><div><strong>Расписание третьего тура · Январь 2027</strong>
-    <p>Даты, номера, пары и время — по календарю ФХР (проверено 26 декабря). Все матчи пройдут на ЛА «Море спорта», время московское. Участники стыковых игр определятся по итогам группового этапа.</p>
-    <p>В календаре ФХР группы 4 (Г-III) «СКА-Стрельна» и «Торпедо» встречаются дважды (матчи № 106 и № 107). Расписание приведено по источнику до уточнения.</p>
-    <a href="https://junior.fhr.ru/tournaments/kubokrossii-25008909/calendar/" target="_blank" rel="noopener">Календарь ФХР ↗</a></div>
-    <select aria-label="Фильтр расписания третьего тура"><option value="">Все группы и команды</option><option value="cross">Стыковые игры</option>${options}</select></div>
+    const a=games.find(m=>m.game_no===106),b=games.find(m=>m.game_no===107);
+    const duplicate=a&&b&&[a.home_team_id,a.away_team_id].sort().join() === [b.home_team_id,b.away_team_id].sort().join();
+    const warning=duplicate?'<p>ФХР указала одну пару для матчей № 106 и № 107 («СКА-Стрельна» и «Торпедо»). Ждём уточнения.</p>':'';
+    list.innerHTML=`<div class="janNote"><div><strong>Календарь ФХР · Январь 2027</strong>
+    <p>Время московское. Участники стыковых игр определятся по итогам группового этапа.</p>${warning}
+    <a href="https://junior.fhr.ru/tournaments/kubokrossii-25008909/calendar/" target="_blank" rel="noopener">Официальный календарь ФХР ↗</a></div>
+    <div class="janFilter"><select aria-label="Фильтр расписания третьего тура"><option value="">Все группы и команды</option><option value="cross">Стыковые игры</option>${options}</select>
+    <select aria-label="Статус матча"><option value="ALL">Все матчи</option><option value="TODAY">Сегодня</option><option value="DONE">Завершённые</option><option value="NEXT">Предстоящие</option></select></div></div>
     <div id="janGames"></div>`;
-    const select=list.querySelector('select'),out=list.querySelector('#janGames');
-    select.value=draftFilter;
+    const [select,status]=list.querySelectorAll('.janFilter select'),out=list.querySelector('#janGames');
+    select.value=draftFilter;status.value=draftStatus;
+    function thirdCard(m){
+      const pending=m.pending_slot===true;
+      const home=pending?m.home_team.name:team(m.home_team_id),away=pending?m.away_team.name:team(m.away_team_id);
+      const finished=!pending&&done(m),active=!pending&&live(m);
+      const time=String(matchTime(m)||'').slice(0,5),venue=matchPlace(m);
+      const result=(finished||active)&&hasScore(m)?m.home_score+' : '+m.away_score:(time||'—:—');
+      const finishNote=finished?(m.finish_type==='OT'?'Овертайм':m.finish_type==='SO'?'Буллиты':''):'';
+      const resultType=pending?'Участники определяются':finished?'Завершён':active?'Идёт матч':'Матч предстоит';
+      const groupName=pending||m.is_crossover?'СТЫКОВАЯ ИГРА':thirdGroupLabel(m.slot_groups[0]);
+      const target=pending?'/match.html?third='+m.game_no:'/match.html?id='+m.id;
+      const side=(name)=>pending?'<span class="pv-slot-mark" aria-hidden="true">'+m.slot_place+'</span>':teamImg(name,'pv-match-logo');
+      return `<a class="pv-match-card" href="${esc(target)}" aria-label="Открыть матч-центр: ${esc(home)} — ${esc(away)}">
+        <div class="pv-match-top"><span class="pv-match-group">${esc(groupName)}</span><span class="pv-match-number">МАТЧ №${m.game_no}</span>${finished&&time?`<span class="pv-match-time">${esc(time)}</span>`:''}</div>
+        <div class="pv-match-center">
+          <div class="pv-match-side">${side(home)}<strong>${esc(home)}</strong></div>
+          <div class="pv-match-score"><strong>${esc(result)}</strong>${finished?(finishNote?`<span class="pv-match-finish-note">${finishNote}</span>`:''):active?`<span class="pv-match-timezone">ПРЯМОЙ ЭФИР</span>`:`<span class="pv-match-timezone">${time?'(МСК)':'Время уточняется'}</span>`}</div>
+          <div class="pv-match-side">${side(away)}<strong>${esc(away)}</strong></div>
+        </div>
+        <div class="pv-match-bottom"><span class="pv-match-result ${finished?'is-finished':active?'is-live':''}"><i></i>${esc(resultType)}</span><span class="pv-match-actions"><span class="pv-match-open">Матч-центр <b>↗</b></span></span></div>
+        ${venue?`<div class="pv-match-venue" title="${esc(venue)}">${esc(venue)}</div>`:''}
+      </a>`;
+    }
     function drawDraft(){
-      const value=select.value;
-      const id=value.startsWith('t')?Number(value.slice(1)):0;
-      const group=id?officialThird.find(g=>g.ids.includes(id))?.number:value.startsWith('g')?Number(value.slice(1)):0;
-      const filtered=games.filter(m=>value==='cross'?m.place:(!group||m.groups.includes(group))&&(!id||m.place||m.ids.includes(id)));
-      const days=[...new Set(filtered.map(m=>m.day))];
-      const side=tid=>'<a href="/team.html?team='+tid+'">'+teamImg(team(tid),'seedLogo')+'<span>'+esc(team(tid))+'</span></a>';
-      out.innerHTML=days.map(day=>{
-        const batch=filtered.filter(m=>m.day===day),first=batch[0];
-        const date=new Date(Date.UTC(2027,0,day)).toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long',timeZone:'UTC'});
-        const intro=first.place&&id?'<div class="janPair"><small>Стыковая игра</small><span>'+esc(team(id))+' сыграет с командой, которая займёт такое же место в группе '+first.groups.find(n=>n!==group)+'. Номер и время зависят от итогового места.</span></div>':'';
-        const body=intro+batch.map(m=>m.place?`<div class="janPair"><small>№ ${m.no}<br>${esc(m.time)} МСК<br>Стыковая игра</small><span>${m.place}-е место группы ${m.groups[0]} — ${m.place}-е место группы ${m.groups[1]}</span></div>`:
-        `<div class="janPair"><small>№ ${m.no}<br>${esc(m.time)} МСК<br>${esc(thirdGroupLabel(m.groups[0]))}</small><div>${side(m.ids[0])}<i>—</i>${side(m.ids[1])}</div></div>`).join('');
-        return '<article><header><b>'+esc(date)+'</b><small>'+esc(first.venue)+'</small></header>'+body+'</article>';
-      }).join('');
+      const value=select.value,id=value.startsWith('t')?Number(value.slice(1)):0;
+      const groupNum=id?officialThird.find(g=>g.ids.includes(id))?.number:value.startsWith('g')?Number(value.slice(1)):0;
+      const filtered=games.filter(m=>value==='cross'?m.is_crossover:(!groupNum||m.slot_groups?.includes(groupNum))&&(!id||(m.pending_slot?m.slot_groups.includes(groupNum):[Number(m.home_team_id),Number(m.away_team_id)].includes(id))))
+        .filter(m=>status.value==='ALL'||(status.value==='TODAY'?m.game_date===today():status.value==='DONE'?done(m):!done(m)));
+      const days=[...new Set(filtered.map(m=>m.game_date))];
+      out.innerHTML=days.length?days.map(day=>{
+        const batch=filtered.filter(m=>m.game_date===day);
+        const title=fmtLong(day);
+        return `<section class="pv-match-date-group"><h3 class="date-heading">${esc(title)} <span class="pv-match-count">${batch.length} ${batch.length===1?'матч':batch.length<5?'матча':'матчей'}</span></h3><div class="match-list">${batch.map(thirdCard).join('')}</div></section>`;
+      }).join(''):'<div class="card empty">Матчей по выбранному фильтру нет.</div>';
     }
     select.onchange=()=>{draftFilter=select.value;drawDraft()};
+    status.onchange=()=>{draftStatus=status.value;drawDraft()};
     drawDraft();
   }
 
@@ -913,7 +896,7 @@ html .mc-tab.active{border-bottom-color:#3189ed!important}
       .sort(sort);
     const list=document.querySelector('#matchList');
     if(!list)return;
-    if(D.preview){
+    if(D.preview||(D.tournament.slug===cupSlug&&Number(D.stage.sort_order)===3)){
       showDraft(list);
       return;
     }
