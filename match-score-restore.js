@@ -156,7 +156,7 @@ function scheduledStart(){const m=D?.match,t=String(m?.start_time||'').slice(0,5
 function finalState(){const m=D?.match,l=D?.live,db=String(m?.fhr_live_state||'').toUpperCase();return l?.status==='FINAL'||Boolean(m?.fhr_live_final_at)||db==='FINAL'}
 function activeState(){if(finalState())return false;const start=scheduledStart();if(Number.isFinite(start)&&Date.now()<start)return false;const m=D?.match,l=D?.live,db=String(m?.fhr_live_state||'').toUpperCase();return l?.status==='ACTIVE'||['WATCHING','ERROR'].includes(db)}
 function applyPregame(){
-  const el=$('.match-state');if(!el||!D)return;const start=scheduledStart(),now=Date.now();
+  const el=$('.match-state');if(!el||!D||window.CupStandings?.hasTechnicalDecision(D.match))return;const start=scheduledStart(),now=Date.now();
   if(!finalState()&&Number.isFinite(start)&&now>=start-45*60*1000&&now<start){el.textContent='ПОДГОТОВКА К МАТЧУ';el.classList.remove('live');el.classList.add('preparation')}
   else el.classList.remove('preparation');
 }
@@ -182,14 +182,14 @@ function detectedCompleted(){
 }
 function ensureTimeline(){let t=$('#live .timeline');if(t)return t;if(!activeState()&&!finalState())return null;const empty=$('#live .empty');if(!empty)return null;t=document.createElement('div');t.className='timeline';empty.replaceWith(t);return t}
 function applyMarkers(){
-  if(!D)return;const timeline=ensureTimeline();if(!timeline)return;const periods=detectedCompleted(),fin=finalState(),base=[...timeline.querySelectorAll(':scope > .event-card:not(.cup-system-marker)')];
+  if(!D||window.CupStandings?.hasTechnicalDecision(D.match))return;const timeline=ensureTimeline();if(!timeline)return;const periods=detectedCompleted(),fin=finalState(),base=[...timeline.querySelectorAll(':scope > .event-card:not(.cup-system-marker)')];
   const sig=[base.map(c=>c.textContent).join('|'),periods.join(','),fin,JSON.stringify(D.live?.period_scores||[]),D.match?.home_score,D.match?.away_score,D.match?.finish_type].join('::');if(sig===lastMarkerSig&&timeline.querySelector('.cup-system-marker'))return;lastMarkerSig=sig;
   timeline.querySelectorAll(':scope > .cup-system-marker').forEach(x=>x.remove());const cards=[...timeline.querySelectorAll(':scope > .event-card:not(.cup-system-marker)')];
   for(const p of [...periods].sort((a,b)=>b-a)){const isOT=p===4,time=isOT?'65:00':`${p*20}:00`,label=isOT?'КОНЕЦ ОВЕРТАЙМА':`КОНЕЦ ${p} ПЕРИОДА`,mk=marker('period',time,label,totalThrough(p)),ref=cards.find(c=>cardPeriod(c)===p)||cards.find(c=>{const cp=cardPeriod(c);return cp>0&&cp<p});if(ref)timeline.insertBefore(mk,ref);else timeline.appendChild(mk)}
   if(fin)timeline.prepend(marker('final','60:00','КОНЕЦ МАТЧА',finalPair(),finishSuffix()));
   if(activeState()||fin)timeline.appendChild(marker('start','00:00','НАЧАЛО МАТЧА'));
 }
-async function refreshRules(){if(!Number.isInteger(matchId)||matchId<1)return;try{const r=await fetch(`${EDGE}?match_id=${matchId}`,{cache:'default'}),b=await r.json();if(r.ok){D=b;applyPregame();applyMarkers();ensureStream()}}catch{}}
+async function refreshRules(){if(!Number.isInteger(matchId)||matchId<1||window.CupStandings?.hasTechnicalDecision(D?.match))return;try{const r=await fetch(`${EDGE}?match_id=${matchId}`,{cache:'default'}),b=await r.json();if(r.ok){D=b;applyPregame();applyMarkers();ensureStream()}}catch{}}
 
 function applyLayout(){normalizeExtraPeriods();ensureMainScore();ensureStream();applyPregame();applyMarkers()}
 let queued=false;const main=$('#main');if(main){new MutationObserver(()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;applyLayout()})}).observe(main,{childList:true});main.addEventListener('cup:soft-refresh',()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;applyLayout()})})}

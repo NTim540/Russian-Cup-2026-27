@@ -6,6 +6,19 @@
   const hasNumericScore=m=>Number.isInteger(m?.home_score)&&Number.isInteger(m?.away_score)&&m.home_score!==m.away_score;
   const technicalType=m=>TECH_TYPES.has(String(m?.technical_result_type||'').toUpperCase())?String(m.technical_result_type).toUpperCase():'NONE';
   const isTechnical=m=>technicalType(m)!=='NONE'&&m?.technical_winner_team_id!==null&&m?.technical_winner_team_id!==undefined;
+  // AKM withdrew before Tour 3. Display the four decisions now; official points
+  // are not counted until the guarded database job activates them on January 5.
+  const AKM_WITHDRAWAL=Object.freeze({104:[15,3,3],106:[15,13,13],111:[5,15,5],109:[9,15,9]});
+  const pendingTechnicalWinner=m=>{
+    const row=AKM_WITHDRAWAL[Number(m?.id)];
+    if(!row||isTechnical(m)||technicalType(m)!=='NONE'||hasNumericScore(m)||(m.stage_id!=null&&Number(m.stage_id)!==4))return null;
+    const home=Number(m.home_team_id??m.home_team?.id),away=Number(m.away_team_id??m.away_team?.id);
+    return home===row[0]&&away===row[1]&&m.home_score==null&&m.away_score==null?row[2]:null;
+  };
+  const isPendingTechnical=m=>pendingTechnicalWinner(m)!==null;
+  const hasTechnicalDecision=m=>isTechnical(m)||isPendingTechnical(m);
+  const displayWinnerId=m=>isTechnical(m)?m.technical_winner_team_id:pendingTechnicalWinner(m);
+  const displayTechnicalScore=m=>same(displayWinnerId(m),m.home_team_id??m.home_team?.id)?'+:-':'-:+';
   // An in-progress FHR match may already have a non-draw score. Do not award points until FINAL.
   const done=m=>{
     if(isTechnical(m))return true;
@@ -185,18 +198,19 @@
   }
 
   function matchScore(m){
-    if(isTechnical(m))return same(winnerId(m),m.home_team_id)?'+:–':'–:+';
+    if(hasTechnicalDecision(m))return displayTechnicalScore(m);
     return hasNumericScore(m)?`${m.home_score}:${m.away_score}`:'—';
   }
   function technicalReasonLabel(m){
+    if(isPendingTechnical(m))return 'Технический результат · очки с 5 января';
     return ({INELIGIBLE_PLAYER:'тех. результат · ст. 34',NO_SHOW:'тех. результат · неявка',DISCIPLINARY:'тех. результат · матч прекращён',OTHER:'технический результат'})[technicalType(m)]||'';
   }
   function matchFinishLabel(m){
-    if(isTechnical(m))return technicalReasonLabel(m);
+    if(hasTechnicalDecision(m))return technicalReasonLabel(m);
     return m?.finish_type==='OT'?'ОТ':m?.finish_type==='SO'?'буллиты':'осн. время';
   }
 
-  const api={TECH_TYPES,ARTICLE_17,hasNumericScore,technicalType,isTechnical,done,finish,winnerId,goalsCount,points,stats,resolve,rank,isCrossover,groupRows,matchesThroughSelectedTour,currentGroup,finalStageComplete,hasVerifiedCountries,overall,competition,matchScore,technicalReasonLabel,matchFinishLabel};
+  const api={TECH_TYPES,ARTICLE_17,hasNumericScore,technicalType,isTechnical,isPendingTechnical,hasTechnicalDecision,displayWinnerId,displayTechnicalScore,done,finish,winnerId,goalsCount,points,stats,resolve,rank,isCrossover,groupRows,matchesThroughSelectedTour,currentGroup,finalStageComplete,hasVerifiedCountries,overall,competition,matchScore,technicalReasonLabel,matchFinishLabel};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.CupStandings=api;
 
