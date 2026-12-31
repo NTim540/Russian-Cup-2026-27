@@ -2,8 +2,7 @@
 'use strict';
 const LOGOS={'Динамо Москва':'https://drive.google.com/thumbnail?id=1I3KuJZEajmksDKtoBsdj4h_75fU0e_KY&sz=w512','МАХ':'https://drive.google.com/thumbnail?id=1Veii4NYgKc06nRtxKmCRQv1YCE164YZP&sz=w512','Торпедо':'https://drive.google.com/thumbnail?id=17NYLCFaSrX6q4g0T7jhBnmidrI1JzKl9&sz=w512','Локомотив':'https://drive.google.com/thumbnail?id=1D6wJnaawN4kMt-1ZWTSvf-trYkslzyKi&sz=w512','Авангард':'https://drive.google.com/thumbnail?id=1y6CZfZSXYDVqCAjOvv6xB_7Fwu1AQwvn&sz=w512','Локомотив 2004':'https://drive.google.com/thumbnail?id=1sq7UHtBq_xiexekxmzWawF3yVTaEl-J-&sz=w512','Крылья Советов':'https://drive.google.com/thumbnail?id=1n6ViHZhkRvq_R_Ul1PEHnFnX7HVNk6-p&sz=w512','Сибирь':'https://drive.google.com/thumbnail?id=1Xul8VXC7juk2NHQfb28Cl9Jt_Kj0Obw-&sz=w512','СКА-Стрельна':'https://drive.google.com/thumbnail?id=1DH_sKpyVZsh6vnt8Q1_ovBpDuVkPHrNh&sz=w512','Трактор':'https://drive.google.com/thumbnail?id=1qWTRWy-p36RDSMlAy4AqA60PrrUTaczd&sz=w512','Ак Барс':'https://drive.google.com/thumbnail?id=1I09r6XwD-9L4r5ojPGKCHsJ5WGUyOFy1&sz=w512','Спартак':'https://drive.google.com/thumbnail?id=19kJ3uz-yyb1Z2y8qvRbFwuw_2kjUUD2f&sz=w512','Динамо СПБ':'https://drive.google.com/thumbnail?id=1x4KaAFMJ_qfmi26oVjnsc-huKpWtqBbh&sz=w512','Динамо-Джуниверс':'https://drive.google.com/thumbnail?id=1HTqvh6fg5ZzOLFwOtY62zucjnRZyOXmu&sz=w512','АКМ':'https://drive.google.com/thumbnail?id=1NmPj1OwI3C1yuNmgt2XX57HbEiiDauB7&sz=w512','ЦСКА':'https://drive.google.com/thumbnail?id=1bT6o4afTqonyA05keLbe_nfQ78sAmNda&sz=w512','Армия СКА':'https://drive.google.com/thumbnail?id=14XZX2FRyR5x_aVkU2SMLhW-Emk0RUkTo&sz=w512','Нефтехимик':'https://drive.google.com/thumbnail?id=1csEdtjesEvgAFSsfnfhmWUnUE23Tnqeg&sz=w512','Северсталь':'https://drive.google.com/thumbnail?id=10xBTOFy_ps1G3LNaHV3WpbQkuZ74pjRn&sz=w512','Красная Машина Юниор':'https://drive.google.com/thumbnail?id=1qATM0WxWDCgYfemDQvhdy30Ub0sWSWWV&sz=w512'};
 const GOLD_SLOTS=8,SILVER_SLOTS=12,WITHDRAWN=new Set([15]);
-const relevant=m=>Number(m.stage_id)>0;
-const includes=(m,id)=>Number(m.home_team_id)===Number(id)||Number(m.away_team_id)===Number(id);
+const pointsText=n=>n+' '+(n%100>=11&&n%100<=14?'очков':n%10===1?'очко':n%10>=2&&n%10<=4?'очка':'очков');
 const same=(a,b)=>Number(a)===Number(b);
 function buildModel(stagePayloads, stages, standings, plannedThird){
   const payloads=stagePayloads.slice().sort((a,b)=>Number(a.stage.sort_order)-Number(b.stage.sort_order));
@@ -62,9 +61,8 @@ function route(){
   if(ex){const why=WITHDRAWN.has(id)?'Снялся с турнира':'Дисквалифицирован';box.innerHTML=logo(ex.teamData)+'<div><strong>'+esc(ex.team)+' · '+why+'</strong><small>'+ex.pts+' очк. · '+ex.place+'-е место в общей таблице · вне прогноза финалов.</small></div><a href="'+teamUrl(ex.teamData)+'">Команда ↗</a>';return}
   if(!r){box.textContent='Выберите команду, чтобы увидеть её положение относительно границы золотого финала.';return}
   const gold=r.projection<=GOLD_SLOTS,delta=r.pts-(model.cutoff??r.pts),zone=gold?'Золотой финал':'Серебряный финал';
-  let gap=delta>0?'На '+delta+' очк. выше текущей границы золота':delta<0?'До текущей границы золота — '+(-delta)+' очк.':'На границе золота или равенство по очкам';
-  const tech=model.pending&&model.hasThird?' Очки за ожидающие начисления технические результаты пока не включены.':'';
-  box.innerHTML=logo(r.teamData)+'<div><strong>'+esc(r.team)+' · <span class="'+(gold?'gold-text':'silver-text')+'">'+zone+' (прогноз)</span></strong><small>'+r.projection+'-е место среди продолжающих участие · '+r.pts+' очк. · '+gap+'.'+tech+'</small></div><a href="'+teamUrl(r.teamData)+'">Команда ↗</a>';
+  let gap=delta>0?'На '+pointsText(delta)+' выше текущей границы золота':delta<0?'До текущей границы золота — '+pointsText(-delta):'На границе золота или равенство по очкам';
+  box.innerHTML=logo(r.teamData)+'<div><strong>'+esc(r.team)+' · <span class="'+(gold?'gold-text':'silver-text')+'">'+zone+' (прогноз)</span></strong><small>'+r.projection+'-е место среди продолжающих участие · '+r.pts+' очк. · ' +gap+'.'+'</small></div><a href="'+teamUrl(r.teamData)+'">Команда ↗</a>';
 }
 function render(next,notice){
   const old=$('#teamPicker').value;
